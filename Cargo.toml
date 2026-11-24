@@ -13,8 +13,13 @@ unused_results = "warn"
 
 [lints.clippy]
 nursery = { level = "warn", priority = -1 }
-# pedantic = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
 option_if_let_else = "allow"
+cast_possible_truncation = "allow"
+cast_lossless = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+needless_pass_by_value = "allow"
 
 [dependencies]
 anyhow = "1.0.104"

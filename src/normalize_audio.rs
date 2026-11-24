@@ -38,6 +38,7 @@ use symphonia::core::formats::TrackType;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::io::MediaSource;
 use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::MediaSourceStreamOptions;
 use symphonia::core::meta::MetadataOptions;
 
 pub use mp3lame_encoder::Bitrate;
@@ -67,7 +68,7 @@ impl Audio {
     /// Decode from any seekable source (a `File`, a `Cursor<Vec<u8>>`, ...).
     /// `extension` is an optional format hint such as `"mp3"`.
     pub fn decode<R: MediaSource + 'static>(source: R, extension: Option<&str>) -> Result<Self> {
-        let mss = MediaSourceStream::new(Box::new(source), Default::default());
+        let mss = MediaSourceStream::new(Box::new(source), MediaSourceStreamOptions::default());
 
         let mut hint = Hint::new();
         if let Some(ext) = extension {
