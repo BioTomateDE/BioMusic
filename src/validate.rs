@@ -36,8 +36,8 @@ fn validate_song(song: &SongDecl, root: &Path) -> anyhow::Result<()> {
     if let Some(song) = &song.remix {
         song.validate(root)?;
     }
-    for character in &song.char.0 {
-        character.validate(root)?;
+    for vocaloid in &song.vocaloid.0 {
+        vocaloid.validate(root)?;
     }
     if let Some(game) = &song.game {
         game.validate(root)?;

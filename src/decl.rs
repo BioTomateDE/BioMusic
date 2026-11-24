@@ -10,13 +10,16 @@ use std::path::Path;
 use std::path::PathBuf;
 
 pub mod artist;
-pub mod character;
 pub mod game;
 pub mod song;
+pub mod vocaloid;
 
 pub trait ResourceType: DeserializeOwned + Serialize + Clone + Debug + PartialEq {
-    const DIRECTORY: &str;
     const NAME: &str;
+
+    fn dir_path(root_dir: &Path) -> PathBuf {
+        root_dir.join(Self::NAME.to_owned() + "s")
+    }
 }
 
 /// A reference to a resource `T` using an identifier, or an inline declaration of `T`.
@@ -62,5 +65,5 @@ pub fn validate_resource<T: ResourceType>(ident: &Ident, root_dir: &Path) -> any
 }
 
 fn get_path<T: ResourceType>(ident: &Ident, root_dir: &Path) -> PathBuf {
-    root_dir.join(T::DIRECTORY).join(ident.string()).with_extension("toml")
+    T::dir_path(root_dir).join(ident.string()).with_extension("toml")
 }

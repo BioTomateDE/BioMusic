@@ -1,6 +1,6 @@
 use crate::decl::artist::Artist;
-use crate::decl::character::Character;
 use crate::decl::game::Game;
+use crate::decl::vocaloid::Vocaloid;
 use crate::list::List;
 use crate::youtube::id::YoutubeID;
 use serde::Deserialize;
@@ -11,8 +11,7 @@ pub type Lang = ::iso639_1::Iso639_1;
 
 pub type Song = super::Resource<SongDecl>;
 impl super::ResourceType for SongDecl {
-    const DIRECTORY: &str = "songs";
-    const NAME: &str = "song declaration";
+    const NAME: &str = "song";
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -36,7 +35,7 @@ pub struct SongDecl {
     pub modif: Option<Modification>,
 
     #[serde(skip_serializing_if = "List::is_empty")]
-    pub char: List<Character>,
+    pub vocaloid: List<Vocaloid>,
 
     #[serde(skip_serializing_if = "List::is_empty")]
     pub mood: List<Mood>,
@@ -63,7 +62,7 @@ impl SongDecl {
             mashup: None,
             remix: None,
             modif: None,
-            char: List::EMPTY,
+            vocaloid: List::EMPTY,
             mood: List::EMPTY,
             game: None,
             lang: List::EMPTY,

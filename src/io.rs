@@ -13,7 +13,7 @@ pub fn read_toml_dir<T: ResourceType>(root_dir: &Path) -> anyhow::Result<BTreeMa
     let mut map = BTreeMap::new();
     let mut fails: usize = 0;
 
-    for path in listdir(root_dir.join(T::DIRECTORY), "toml") {
+    for path in listdir(T::dir_path(root_dir), "toml") {
         let ident: Ident = ident_from_path(&path)?;
         let toml_struct: T = match read_toml_file(&path) {
             Ok(t) => t,
@@ -45,7 +45,7 @@ pub fn ident_from_path(path: &Path) -> anyhow::Result<Ident> {
 }
 
 pub fn read_toml_file<T: ResourceType>(path: &Path) -> anyhow::Result<T> {
-    let ctx = || format!("Failed to read TOML {} file `{}`", T::NAME, path.display());
+    let ctx = || format!("Failed to read TOML {} decleration file `{}`", T::NAME, path.display());
     let file_text: String = std::fs::read_to_string(path)
         .context("Failed to read toml file")
         .with_context(ctx)?;
@@ -63,12 +63,16 @@ pub fn write_toml_dir<T: ResourceType>(map: &BTreeMap<Ident, T>, root_dir: &Path
 }
 
 pub fn write_toml_file<T: ResourceType>(toml_struct: &T, ident: &Ident, root_dir: &Path) -> anyhow::Result<()> {
-    let path = root_dir.join(T::DIRECTORY).join(ident.string()).with_extension("toml");
-    eprintln!("\x1B[2m(Writing TOML {} file `{}`)\x1B[0m", T::NAME, path.display());
+    let path = T::dir_path(root_dir).join(ident.string()).with_extension("toml");
+    eprintln!(
+        "\x1B[2m(Writing TOML {} decleration file `{}`)\x1B[0m",
+        T::NAME,
+        path.display(),
+    );
     // TODO: write tables dotted
     let toml_text = ::toml::to_string(toml_struct).context("Failed to serialize TOML")?;
     std::fs::write(&path, toml_text)
-        .with_context(|| format!("Failed to write TOML {} file `{}`", T::NAME, path.display()))
+        .with_context(|| format!("Failed to write TOML {} decleration file `{}`", T::NAME, path.display()))
 }
 
 pub fn listdir(dir_path: impl AsRef<Path>, extension: impl AsRef<OsStr>) -> Vec<PathBuf> {
