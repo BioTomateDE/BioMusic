@@ -11,7 +11,6 @@ mod youtube;
 use crate::decl::artist::ArtistDecl;
 use crate::decl::game::GameDecl;
 use crate::decl::song::SongDecl;
-use crate::decl::vocaloid::VocaloidDecl;
 use crate::ident::Ident;
 use anyhow::Context;
 use clap::Parser;
@@ -57,7 +56,6 @@ struct AddArgs {
 enum AddResource {
     Song,
     Artist,
-    Vocaloid,
     Game,
 }
 
@@ -65,7 +63,6 @@ enum AddResource {
 struct BioMusic {
     root_dir_path: PathBuf,
     games: BTreeMap<Ident, GameDecl>,
-    vocaloids: BTreeMap<Ident, VocaloidDecl>,
     artists: BTreeMap<Ident, ArtistDecl>,
     songs: BTreeMap<Ident, SongDecl>,
 }
@@ -74,13 +71,11 @@ impl BioMusic {
     fn read_dir(root_dir_path: PathBuf) -> anyhow::Result<Self> {
         let root = &root_dir_path;
         let games = io::read_toml_dir(root)?;
-        let characters = io::read_toml_dir(root)?;
         let artists = io::read_toml_dir(root)?;
         let songs = io::read_toml_dir(root)?;
         Ok(Self {
             root_dir_path,
             games,
-            vocaloids: characters,
             artists,
             songs,
         })
@@ -89,7 +84,6 @@ impl BioMusic {
     fn write_dir(&self) -> anyhow::Result<()> {
         let root = &self.root_dir_path;
         io::write_toml_dir(&self.games, root)?;
-        io::write_toml_dir(&self.vocaloids, root)?;
         io::write_toml_dir(&self.artists, root)?;
         io::write_toml_dir(&self.songs, root)?;
         Ok(())

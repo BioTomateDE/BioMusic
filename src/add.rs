@@ -8,11 +8,9 @@ use crate::decl::game::GameDecl;
 use crate::decl::song::SongDecl;
 use crate::decl::song::SongSource;
 use crate::decl::validate_resource;
-use crate::decl::vocaloid::VocaloidDecl;
 use crate::ident::Ident;
 use crate::ident::IdentParseError;
 use crate::io::write_toml_file;
-use crate::list::List;
 use crate::youtube::domain::is_youtube_domain;
 use crate::youtube::id::YoutubeID;
 use anyhow::Context;
@@ -25,7 +23,6 @@ pub fn add_resource(args: AddArgs, music: &mut BioMusic) -> anyhow::Result<()> {
     match args.resource {
         AddResource::Song => add_song(music),
         AddResource::Artist => add_artist(music),
-        AddResource::Vocaloid => add_vocaloid(music),
         AddResource::Game => add_game(music),
     }
 }
@@ -47,27 +44,6 @@ fn add_game(music: &mut BioMusic) -> anyhow::Result<()> {
 
     // sync to struct cuz yeah
     _ = music.games.insert(ident, game);
-
-    Ok(())
-}
-
-fn add_vocaloid(music: &mut BioMusic) -> anyhow::Result<()> {
-    let ident: Ident = clinput("Vocaloid identifier", |s| {
-        let ident = Ident::try_from(s)?;
-        if music.vocaloids.contains_key(&ident) {
-            anyhow::bail!("Vocaloid with identifer `{ident}` already exists");
-        }
-        Ok(ident)
-    });
-    let name: String = clinput("Vocaloid name", Ok);
-
-    let vocaloid = VocaloidDecl { name, aka: List::EMPTY };
-
-    // sync to disk
-    write_toml_file(&vocaloid, &ident, &music.root_dir_path).context("Could not save created vocaloid")?;
-
-    // sync to struct cuz yeah
-    _ = music.vocaloids.insert(ident, vocaloid);
 
     Ok(())
 }
