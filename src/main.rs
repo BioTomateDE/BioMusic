@@ -1,4 +1,5 @@
 mod add;
+mod cache;
 mod decl;
 mod download;
 mod ident;
@@ -8,6 +9,7 @@ mod normalize_audio;
 mod validate;
 mod youtube;
 
+use crate::cache::CacheRegistry;
 use crate::decl::artist::ArtistDecl;
 use crate::decl::game::GameDecl;
 use crate::decl::song::SongDecl;
@@ -82,10 +84,23 @@ impl BioMusic {
     }
 
     fn write_dir(&self) -> anyhow::Result<()> {
+        let mut cache = CacheRegistry::lock(&self.root_dir_path)?;
+
         let root = &self.root_dir_path;
         io::write_toml_dir(&self.games, root)?;
         io::write_toml_dir(&self.artists, root)?;
         io::write_toml_dir(&self.songs, root)?;
+
+        // Update cached mtimes so that formatting doesn't invalidate the caches.
+        // NOTE: This is only fine for formatting, not if it was modified.
+        for song_ident in self.songs.keys() {
+            cache.update::<SongDecl>(song_ident.clone())?;
+        }
+        for artist_ident in self.artists.keys() {
+            cache.update::<ArtistDecl>(artist_ident.clone())?;
+        }
+        cache.sync_to_file()?;
+
         Ok(())
     }
 }
@@ -99,10 +114,14 @@ fn report_error(error: &anyhow::Error) -> String {
     buffer
 }
 
+fn print_error(error: &anyhow::Error) {
+    eprintln!("\x1B[31;1mError:\x1B[0m {}", report_error(error));
+}
+
 fn main() {
     let args = Args::parse();
     if let Err(e) = those_who_snow(args) {
-        eprintln!("\x1B[31;1mError:\x1B[0m {}", report_error(&e));
+        print_error(&e);
         std::process::exit(1);
     }
 }
@@ -124,7 +143,7 @@ fn those_who_snow(args: Args) -> anyhow::Result<()> {
             println!("Formatted!");
         }
         Command::Validate => {
-            validate::validate(&music)?;
+            crate::validate::validate(&music)?;
             println!("Everything is valid! Good puppy.");
         }
         Command::Add(subargs) => {
@@ -144,6 +163,7 @@ fn those_who_snow(args: Args) -> anyhow::Result<()> {
     Ok(())
 }
 
+// TODO: make this work for non unix systems?
 fn cachedir() -> anyhow::Result<PathBuf> {
     let home = std::env::home_dir().context("failed to get home dir")?;
     let dir = home.join(".cache");

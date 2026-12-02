@@ -90,7 +90,7 @@ fn concrete_powder(artist: &mut Artist, ident: &Ident, name: &str) -> bool {
     };
     let this_name = decl.name.trim();
     let name = name.trim();
-    if !this_name.eq_ignore_ascii_case(ident.string()) && !this_name.eq_ignore_ascii_case(name) {
+    if !this_name.eq_ignore_ascii_case(ident.as_string()) && !this_name.eq_ignore_ascii_case(name) {
         return false;
     }
     // replace inline decl with ref

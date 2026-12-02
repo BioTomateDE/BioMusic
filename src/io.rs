@@ -7,7 +7,6 @@ use anyhow::Context;
 
 use crate::decl::ResourceType;
 use crate::ident::Ident;
-use crate::report_error;
 
 pub fn read_toml_dir<T: ResourceType>(root_dir: &Path) -> anyhow::Result<BTreeMap<Ident, T>> {
     let mut map = BTreeMap::new();
@@ -18,7 +17,7 @@ pub fn read_toml_dir<T: ResourceType>(root_dir: &Path) -> anyhow::Result<BTreeMa
         let toml_struct: T = match read_toml_file(&path) {
             Ok(t) => t,
             Err(e) => {
-                eprintln!("{}", report_error(&e));
+                crate::print_error(&e);
                 fails += 1;
                 continue;
             }
@@ -63,7 +62,7 @@ pub fn write_toml_dir<T: ResourceType>(map: &BTreeMap<Ident, T>, root_dir: &Path
 }
 
 pub fn write_toml_file<T: ResourceType>(toml_struct: &T, ident: &Ident, root_dir: &Path) -> anyhow::Result<()> {
-    let path = T::dir_path(root_dir).join(ident.string()).with_extension("toml");
+    let path = T::dir_path(root_dir).join(ident.as_string()).with_extension("toml");
     eprintln!(
         "\x1B[2m(Writing TOML {} decleration file `{}`)\x1B[0m",
         T::NAME,

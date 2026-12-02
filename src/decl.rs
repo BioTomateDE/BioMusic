@@ -65,5 +65,5 @@ pub fn validate_resource<T: ResourceType>(ident: &Ident, root_dir: &Path) -> any
 }
 
 fn get_path<T: ResourceType>(ident: &Ident, root_dir: &Path) -> PathBuf {
-    T::dir_path(root_dir).join(ident.string()).with_extension("toml")
+    T::dir_path(root_dir).join(ident.as_string()).with_extension("toml")
 }

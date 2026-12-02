@@ -9,7 +9,7 @@ use serde::Serialize;
 pub struct Ident(String);
 
 impl Ident {
-    pub const fn string(&self) -> &String {
+    pub const fn as_string(&self) -> &String {
         &self.0
     }
 

@@ -1,6 +1,5 @@
 use crate::BioMusic;
 use crate::decl::song::SongDecl;
-use crate::report_error;
 use std::path::Path;
 
 pub fn validate(music: &BioMusic) -> anyhow::Result<()> {
@@ -13,7 +12,7 @@ pub fn validate(music: &BioMusic) -> anyhow::Result<()> {
             continue;
         };
         let e = e.context(format!("Invalid references in song declaration `{name}`"));
-        eprintln!("{}", report_error(&e));
+        crate::print_error(&e);
         fail_count += 1;
     }
 

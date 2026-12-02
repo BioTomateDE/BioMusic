@@ -1,7 +1,11 @@
 use crate::BioMusic;
+use crate::cache::CacheRegistry;
 use crate::cachedir;
+use crate::decl::Resource;
+use crate::decl::artist::ArtistDecl;
 use crate::decl::song::SongDecl;
 use crate::decl::song::SongSource;
+use crate::ident::Ident;
 use crate::io::ensure_dir;
 use crate::songdir;
 use crate::youtube::id::YoutubeID;
@@ -13,6 +17,16 @@ use std::fs::File;
 use std::io::Seek;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::Mutex;
+
+struct SongTarget<'a> {
+    song: &'a SongDecl,
+    song_ident: &'a Ident,
+    source_dir: &'a Path,
+    target_path: PathBuf,
+    root_dir: &'a Path,
+}
 
 pub fn download_missing(music: &BioMusic) -> anyhow::Result<()> {
     let songs_dir = songdir()?;
@@ -21,12 +35,25 @@ pub fn download_missing(music: &BioMusic) -> anyhow::Result<()> {
     let yt_cache_dir = cachedir()?.join("youtube");
     ensure_dir(&yt_cache_dir)?;
 
-    let mut videos: Vec<YoutubeID> = Vec::with_capacity(music.songs.len());
-    let mut songs: Vec<(&SongDecl, PathBuf)> = Vec::with_capacity(music.songs.len());
+    let cache_registry = CacheRegistry::lock(&music.root_dir_path)?;
 
-    for (name, song) in &music.songs {
-        let path = songs_dir.join(name.string()).with_extension("mp3");
-        if path.exists() {
+    let mut videos: Vec<YoutubeID> = Vec::with_capacity(music.songs.len());
+    let mut songs: Vec<SongTarget> = Vec::with_capacity(music.songs.len());
+    let mut artists: Vec<&Ident> = Vec::new();
+
+    for (song_ident, song) in &music.songs {
+        let path = songs_dir.join(song_ident.as_string()).with_extension("mp3");
+        let song_up_to_date = cache_registry.up_to_date::<SongDecl>(song_ident)?;
+        let artist_up_to_date = if let Resource::Ref(ident) = &song.artist {
+            let up_to_date = cache_registry.up_to_date::<ArtistDecl>(ident)?;
+            if !up_to_date {
+                artists.push(ident);
+            }
+            up_to_date
+        } else {
+            true
+        };
+        if path.exists() && song_up_to_date && artist_up_to_date {
             continue;
         }
 
@@ -36,7 +63,14 @@ pub fn download_missing(music: &BioMusic) -> anyhow::Result<()> {
         if !video_cache_path(&yt_cache_dir, youtube_id).is_file() {
             videos.push(youtube_id);
         }
-        songs.push((song, path));
+
+        songs.push(SongTarget {
+            song,
+            song_ident,
+            source_dir: &yt_cache_dir,
+            target_path: path,
+            root_dir: &music.root_dir_path,
+        });
     }
 
     if !videos.is_empty() {
@@ -50,9 +84,17 @@ pub fn download_missing(music: &BioMusic) -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let cache_registry_mutex = Arc::new(Mutex::new(cache_registry));
     songs
         .into_par_iter()
-        .try_for_each(|(song, target_path)| dostuff(song, &yt_cache_dir, &target_path, &music.root_dir_path))?;
+        .try_for_each(|target| dostuff(target, Arc::clone(&cache_registry_mutex)))?;
+
+    // after all songs are finished, refresh the artists (has to be in one transaction)
+    let mut cache_registry = cache_registry_mutex.lock().unwrap();
+    for ident in artists {
+        cache_registry.update::<ArtistDecl>(ident.clone())?;
+    }
+    cache_registry.sync_to_file()?;
 
     Ok(())
 }
@@ -67,7 +109,14 @@ fn video_cache_path(cache_dir: &Path, id: YoutubeID) -> PathBuf {
     cache_dir.join(id.as_str()).with_extension("mp3")
 }
 
-fn dostuff(song: &SongDecl, source_dir: &Path, target_path: &Path, root_dir: &Path) -> anyhow::Result<()> {
+fn dostuff(target: SongTarget, cache_registry: Arc<Mutex<CacheRegistry>>) -> anyhow::Result<()> {
+    let SongTarget {
+        song,
+        song_ident,
+        source_dir,
+        target_path,
+        root_dir,
+    } = target;
     let id = useless(song);
     println!("Creating audio file for song {:?} from YouTube ID {id}", song.title);
     let artist = song.artist.resolve(root_dir)?;
@@ -99,5 +148,10 @@ fn dostuff(song: &SongDecl, source_dir: &Path, target_path: &Path, root_dir: &Pa
     let mut target_file = File::create_new(target_path).context("Could not open target file")?;
     tempfile.rewind().context("Could not rewind tempfile cursor")?;
     _ = std::io::copy(&mut tempfile, &mut target_file).context("Could not copy tempfile to target file")?;
+
+    let mut cache = cache_registry.lock().unwrap();
+    cache.update::<SongDecl>(song_ident.clone())?;
+    cache.sync_to_file()?;
+
     Ok(())
 }
