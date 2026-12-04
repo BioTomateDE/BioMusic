@@ -52,6 +52,10 @@ enum Command {
 struct AddArgs {
     #[command(subcommand)]
     resource: AddResource,
+
+    /// Do not fetch Youtube metadata
+    #[arg(long)]
+    offline: bool,
 }
 
 #[derive(Debug, Subcommand)]

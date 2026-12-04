@@ -19,6 +19,15 @@ pub struct ArtistDecl {
     pub socials: Option<Socials>,
 }
 
+impl ArtistDecl {
+    pub fn new(name: String) -> Self {
+        Self {
+            name,
+            ..Default::default()
+        }
+    }
+}
+
 // TODO: more socials, handle/id validation
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

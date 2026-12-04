@@ -16,6 +16,10 @@ impl Ident {
     // pub fn into_string(self) -> String {
     //     self.0
     // }
+
+    pub const fn validate_char(ch: char) -> bool {
+        matches!(ch, '-' | 'a'..='z' | '0'..='9')
+    }
 }
 
 impl fmt::Display for Ident {
@@ -38,7 +42,7 @@ impl TryFrom<String> for Ident {
             return Err(IdentParseError::TrailingDash);
         }
         for (idx, ch) in string.char_indices() {
-            if ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' {
+            if Self::validate_char(ch) {
                 continue;
             }
             return Err(if ch.is_ascii_uppercase() {

@@ -44,7 +44,7 @@ pub fn ident_from_path(path: &Path) -> anyhow::Result<Ident> {
 }
 
 pub fn read_toml_file<T: ResourceType>(path: &Path) -> anyhow::Result<T> {
-    let ctx = || format!("Failed to read TOML {} decleration file `{}`", T::NAME, path.display());
+    let ctx = || format!("Failed to read TOML {} declaration file `{}`", T::NAME, path.display());
     let file_text: String = std::fs::read_to_string(path)
         .context("Failed to read toml file")
         .with_context(ctx)?;
@@ -64,14 +64,14 @@ pub fn write_toml_dir<T: ResourceType>(map: &BTreeMap<Ident, T>, root_dir: &Path
 pub fn write_toml_file<T: ResourceType>(toml_struct: &T, ident: &Ident, root_dir: &Path) -> anyhow::Result<()> {
     let path = T::dir_path(root_dir).join(ident.as_string()).with_extension("toml");
     eprintln!(
-        "\x1B[2m(Writing TOML {} decleration file `{}`)\x1B[0m",
+        "\x1B[2m(Writing TOML {} declaration file `{}`)\x1B[0m",
         T::NAME,
         path.display(),
     );
     // TODO: write tables dotted
     let toml_text = ::toml::to_string(toml_struct).context("Failed to serialize TOML")?;
     std::fs::write(&path, toml_text)
-        .with_context(|| format!("Failed to write TOML {} decleration file `{}`", T::NAME, path.display()))
+        .with_context(|| format!("Failed to write TOML {} declaration file `{}`", T::NAME, path.display()))
 }
 
 pub fn listdir(dir_path: impl AsRef<Path>, extension: impl AsRef<OsStr>) -> Vec<PathBuf> {
