@@ -7,6 +7,7 @@ use crate::decl::song::SongDecl;
 use crate::decl::song::SongSource;
 use crate::ident::Ident;
 use crate::io::ensure_dir;
+use crate::io::listdir;
 use crate::songdir;
 use crate::youtube::id::YoutubeID;
 use anyhow::Context;
@@ -36,6 +37,19 @@ pub fn download_missing(music: &BioMusic) -> anyhow::Result<()> {
     ensure_dir(&yt_cache_dir)?;
 
     let cache_registry = CacheRegistry::lock(&music.root_dir_path)?;
+
+    for path in listdir(&songs_dir, "mp3") {
+        let Some(name) = path.file_stem().unwrap().to_str() else {
+            continue;
+        };
+        let Ok(ident) = Ident::try_from(name.to_owned()) else {
+            continue;
+        };
+        if !music.songs.contains_key(&ident) {
+            println!("\x1B[2m(Deleting leftover file `{}`)\x1B[0m", path.display());
+            std::fs::remove_file(path).context("Failed to remove leftover file")?;
+        }
+    }
 
     let mut videos: Vec<YoutubeID> = Vec::with_capacity(music.songs.len());
     let mut songs: Vec<SongTarget> = Vec::with_capacity(music.songs.len());
