@@ -46,7 +46,11 @@ impl VideoMetadata {
         let parts = parts.filter(|p| !p.is_empty() && !fuzzy_contains(p, author));
         let parts = parts.map(|p| remove_brackets(p.to_owned()));
         let mut parts = parts.filter(|p| !p.is_empty());
-        parts.next_back().unwrap_or_else(|| self.title.clone())
+        let title = parts.next_back().unwrap_or_else(|| self.title.clone());
+        if let Some((head, _)) = title.split_once("feat.").or_else(|| title.split_once("ft.")) {
+            return head.trim().to_owned();
+        }
+        title
     }
 }
 
@@ -91,16 +95,5 @@ fn remove_brackets(mut string: String) -> String {
         }
         break;
     }
-
-    // non-cloning/in-place trim
-    while string.chars().next().is_some_and(char::is_whitespace) {
-        _ = string.remove(0);
-    }
-    while let Some(ch) = string.chars().next_back()
-        && ch.is_whitespace()
-    {
-        _ = string.remove(string.len() - ch.len_utf8());
-    }
-
-    string
+    string.trim().to_owned()
 }
