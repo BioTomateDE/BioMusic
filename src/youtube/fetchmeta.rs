@@ -90,7 +90,8 @@ fn remove_brackets(mut string: String) -> String {
             let Some(end_idx) = string[start_idx..].find(end_char) else {
                 continue;
             };
-            _ = string.drain(start_idx..=start_idx + end_idx);
+            let end = start_idx + end_idx + end_char.len_utf8();
+            _ = string.drain(start_idx..end);
             continue 'outer;
         }
         break;

@@ -1,6 +1,9 @@
 use crate::AddArgs;
 use crate::AddResource;
 use crate::BioMusic;
+use crate::clinput::clinput;
+use crate::clinput::clinput_bool;
+use crate::clinput::clinput_default;
 use crate::decl::Resource;
 use crate::decl::artist::Artist;
 use crate::decl::artist::ArtistDecl;
@@ -18,9 +21,6 @@ use crate::youtube::fetchmeta::fetch_video_metadata;
 use crate::youtube::id::YoutubeID;
 use anyhow::Context;
 use std::collections::BTreeMap;
-use std::io::Write;
-use std::io::stdin;
-use std::io::stdout;
 
 pub fn add_resource(args: AddArgs, music: &mut BioMusic) -> anyhow::Result<()> {
     // only interactive cli for now
@@ -118,28 +118,24 @@ fn add_song(music: &mut BioMusic, offline: bool) -> anyhow::Result<()> {
 
     if offline {
         title = clinput("Song title", Ok);
-        warn_existing_songs(&title, music);
+        _ = warn_existing_songs(&title, music);
         artist_name = clinput("Artist", Ok);
     } else {
         let meta: VideoMetadata = fetch_video_metadata(youtube_id)?;
         let extracted_title = meta.title_trimmed();
-        println!("Extracted title: {extracted_title:?}");
-        warn_existing_songs(&extracted_title, music);
-        let title_override = clinput("Override title (leave blank to keep)", Ok);
-        title = if title_override.is_empty() {
-            extracted_title
-        } else {
-            warn_existing_songs(&title_override, music);
-            title_override
-        };
+        _ = warn_existing_songs(&extracted_title, music);
+        title = clinput_default("Title", &extracted_title, |string| {
+            if warn_existing_songs(&string, music) {
+                return if clinput_bool("Proceed anyway?", false) {
+                    Ok(string)
+                } else {
+                    anyhow::bail!("Enter another song")
+                };
+            }
+            Ok(string)
+        });
         let extracted_artist = meta.author_name().to_owned();
-        println!("Artist: {extracted_artist:?}");
-        let artist_override = clinput("Override artist (leave blank to keep)", Ok);
-        artist_name = if artist_override.is_empty() {
-            extracted_artist
-        } else {
-            artist_override
-        };
+        artist_name = clinput_default("Artist", &extracted_artist, Ok);
     }
 
     let mut ident = parse_ident_smart(&title);
@@ -183,15 +179,7 @@ fn parse_ident_smart(name: &str) -> Ident {
     let Some(ident) = string_to_ident(name) else {
         return clinput("Identifier", parse_ident);
     };
-    println!("Identifier: {ident}");
-    let ident_override = clinput("Override identifier (keep blank to keep)", |s| {
-        if s.is_empty() {
-            Ok(None)
-        } else {
-            parse_ident(s).map(Some)
-        }
-    });
-    ident_override.unwrap_or(ident)
+    clinput_default("Identifier", ident.as_string(), parse_ident)
 }
 
 fn parse_artist(name: String, music: &mut BioMusic) -> anyhow::Result<Artist> {
@@ -236,50 +224,19 @@ fn parse_youtube_id(string: String) -> anyhow::Result<YoutubeID> {
         .context("Invalid YouTube URL")
 }
 
-fn clinput<T>(prompt: &'static str, f: impl Fn(String) -> anyhow::Result<T>) -> T {
-    loop {
-        print!("{prompt}: ");
-        stdout().flush().expect("failed to flush stdout");
-        let mut buf = String::new();
-        let _: usize = stdin().read_line(&mut buf).expect("failed to read from stdin");
-        let buf = buf.trim().to_owned();
-        match f(buf) {
-            Ok(x) => return x,
-            Err(e) => crate::print_error(&e),
-        }
-    }
-}
-
-fn clinput_bool(prompt: &'static str, default: bool) -> bool {
-    const DEFAULT_YES: &str = "[Y/n]";
-    const DEFAULT_NO: &str = "[y/N]";
-    let yesno = if default { DEFAULT_YES } else { DEFAULT_NO };
-    loop {
-        print!("{prompt} {yesno} ");
-        stdout().flush().expect("failed to flush stdout");
-        let mut buf = String::new();
-        let _: usize = stdin().read_line(&mut buf).expect("failed to read from stdin");
-        let buf = buf.trim();
-        match buf {
-            "" => return default,
-            "Y" | "y" => return true,
-            "N" | "n" => return false,
-            _ => {}
-        }
-    }
-}
-
 fn string_to_ident(string: &str) -> Option<Ident> {
     let mut string = string.replace(char::is_whitespace, "-");
     string.make_ascii_lowercase();
     string.retain(Ident::validate_char);
+    while let Some(idx) = string.rfind("--") {
+        _ = string.remove(idx);
+    }
     if string.starts_with('-') {
         _ = string.remove(0);
     }
     if string.ends_with('-') {
         _ = string.remove(string.len() - 1);
     }
-    string = string.replace("--", "-");
     if string.is_empty() {
         None
     } else {
@@ -310,7 +267,7 @@ fn find_artist<'a>(name: &str, artists: &'a BTreeMap<Ident, ArtistDecl>) -> Opti
     None
 }
 
-fn warn_existing_songs(title: &str, music: &BioMusic) {
+fn warn_existing_songs(title: &str, music: &BioMusic) -> bool {
     use std::fmt::Write;
     const MAX_EXAMPLES: usize = 3;
 
@@ -321,7 +278,7 @@ fn warn_existing_songs(title: &str, music: &BioMusic) {
         }
     }
     if songs.is_empty() {
-        return;
+        return false;
     }
 
     let count = songs.len();
@@ -349,4 +306,5 @@ fn warn_existing_songs(title: &str, music: &BioMusic) {
         buf.push_str(songs[count - 1].as_string());
     }
     eprintln!("\x1B[33mWarning: There {english} called {title:?}: {buf}\x1B[0m");
+    true
 }

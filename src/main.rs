@@ -1,5 +1,6 @@
 mod add;
 mod cache;
+mod clinput;
 mod decl;
 mod download;
 mod ident;
