@@ -138,7 +138,11 @@ fn add_song(music: &mut BioMusic, offline: bool) -> anyhow::Result<()> {
         artist_name = clinput_default("Artist", &extracted_artist, Ok);
     }
 
-    let mut ident = parse_ident_smart(&title);
+    let mut ident = if let Some(ident) = string_to_ident(&title) {
+        clinput_default("Identifier", ident.as_string(), parse_ident)
+    } else {
+        clinput("Identifier", parse_ident)
+    };
     while let Some(song) = music.songs.get(&ident) {
         let SongSource::Youtube(id) = song.source;
         print_error(&anyhow::anyhow!(
@@ -175,19 +179,18 @@ fn parse_ident(string: String) -> anyhow::Result<Ident> {
     Ident::try_from(string).map_err(IdentParseError::into)
 }
 
-fn parse_ident_smart(name: &str) -> Ident {
-    let Some(ident) = string_to_ident(name) else {
-        return clinput("Identifier", parse_ident);
-    };
-    clinput_default("Identifier", ident.as_string(), parse_ident)
-}
-
 fn parse_artist(name: String, music: &mut BioMusic) -> anyhow::Result<Artist> {
     if clinput_bool("Keep artist inline?", false) {
         return Ok(Artist::Decl(ArtistDecl::new(name)));
     }
+    let generated_ident = string_to_ident(&name);
     loop {
-        let ident: Ident = clinput("Artist identifier", parse_ident);
+        let prompt = "Artist identifier";
+        let ident: Ident = if let Some(default) = &generated_ident {
+            clinput_default(prompt, default.as_string(), parse_ident)
+        } else {
+            clinput(prompt, parse_ident)
+        };
         let Err(e) = validate_resource::<ArtistDecl>(&ident, &music.root_dir_path) else {
             return Ok(Artist::Ref(ident));
         };

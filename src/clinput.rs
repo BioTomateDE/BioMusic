@@ -40,14 +40,19 @@ pub fn clinput_default<T>(prompt: &'static str, default: &str, f: impl Fn(String
     let prompt = &format!("\x1B[1m{prompt}:\x1B[0m ");
 
     let input: String = handle_read_result(rl.readline_with_initial(prompt, (default, "")));
-    let _: Result<_, _> = rl.add_history_entry(input.as_str());
-    match f(input) {
-        Ok(x) => return x,
-        Err(e) => crate::print_error(&e),
+    if !input.is_empty() {
+        let _: Result<_, _> = rl.add_history_entry(input.as_str());
+        match f(input) {
+            Ok(x) => return x,
+            Err(e) => crate::print_error(&e),
+        }
     }
 
     loop {
         let input: String = handle_read_result(rl.readline(prompt));
+        if input.is_empty() {
+            continue;
+        }
         let _: Result<_, _> = rl.add_history_entry(input.as_str());
         match f(input) {
             Ok(x) => return x,
@@ -61,7 +66,7 @@ pub fn clinput_bool(prompt: &'static str, default: bool) -> bool {
     const DEFAULT_NO: &str = "[y/N]";
 
     let yesno = if default { DEFAULT_YES } else { DEFAULT_NO };
-    let prompt = &format!("{prompt} {yesno}");
+    let prompt = &format!("{prompt} {yesno} ");
     let mut rl = editor();
 
     loop {

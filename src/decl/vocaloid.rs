@@ -40,7 +40,7 @@ pub enum Vocaloid {
 }
 
 impl Vocaloid {
-    pub const fn full_name(self) -> &'static str {
+    pub const fn _full_name(self) -> &'static str {
         match self {
             Self::Kaito => "KAITO",
             Self::Meiko => "MEIKO",
