@@ -13,10 +13,6 @@ impl Ident {
         &self.0
     }
 
-    // pub fn into_string(self) -> String {
-    //     self.0
-    // }
-
     pub const fn validate_char(ch: char) -> bool {
         matches!(ch, '-' | 'a'..='z' | '0'..='9')
     }

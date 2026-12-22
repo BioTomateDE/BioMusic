@@ -3,6 +3,7 @@ mod cache;
 mod clinput;
 mod decl;
 mod download;
+mod fmt;
 mod ident;
 mod io;
 mod list;
@@ -10,7 +11,6 @@ mod normalize_audio;
 mod validate;
 mod youtube;
 
-use crate::cache::CacheRegistry;
 use crate::decl::artist::ArtistDecl;
 use crate::decl::game::GameDecl;
 use crate::decl::song::SongDecl;
@@ -34,13 +34,15 @@ struct Args {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Format the TOML files
+    #[clap(alias = "fmt")]
     Format,
 
-    /// Validates references in the TOML
+    /// Validate references in the TOML
     Validate,
 
-    /// Download missing audio files
-    Download,
+    /// Download and process missing songs
+    #[clap(alias = "gen")]
+    Generate,
 
     /// Clear cached downloads
     Clear,
@@ -87,27 +89,6 @@ impl BioMusic {
             songs,
         })
     }
-
-    fn write_dir(&self) -> anyhow::Result<()> {
-        let mut cache = CacheRegistry::lock(&self.root_dir_path)?;
-
-        let root = &self.root_dir_path;
-        io::write_toml_dir(&self.games, root)?;
-        io::write_toml_dir(&self.artists, root)?;
-        io::write_toml_dir(&self.songs, root)?;
-
-        // Update cached mtimes so that formatting doesn't invalidate the caches.
-        // NOTE: This is only fine for formatting, not if it was modified.
-        for song_ident in self.songs.keys() {
-            cache.update::<SongDecl>(song_ident.clone())?;
-        }
-        for artist_ident in self.artists.keys() {
-            cache.update::<ArtistDecl>(artist_ident.clone())?;
-        }
-        cache.sync_to_file()?;
-
-        Ok(())
-    }
 }
 
 fn report_error(error: &anyhow::Error) -> String {
@@ -144,7 +125,7 @@ fn those_who_snow(args: Args) -> anyhow::Result<()> {
 
     match args.command {
         Command::Format => {
-            music.write_dir().context("could not format toml files")?;
+            crate::fmt::format_files(&music).context("could not format toml files")?;
             println!("Formatted!");
         }
         Command::Validate => {
@@ -154,7 +135,7 @@ fn those_who_snow(args: Args) -> anyhow::Result<()> {
         Command::Add(subargs) => {
             add::add_resource(subargs, &mut music)?;
         }
-        Command::Download => {
+        Command::Generate => {
             download::download_missing(&music)?;
             println!("Downloads complete!");
         }

@@ -132,7 +132,10 @@ fn dostuff(target: SongTarget, cache_registry: Arc<Mutex<CacheRegistry>>) -> any
         root_dir,
     } = target;
     let id = useless(song);
-    println!("Creating audio file for song {:?} from YouTube ID {id}", song.title);
+    println!(
+        "Creating audio file for song \x1B[33m{:?}\x1B[0m from YouTube ID \x1B[2m{id}\x1B[0m",
+        song.title
+    );
     let artist = song.artist.resolve(root_dir)?;
     let image_path: PathBuf = source_dir.join(id.as_str()).with_extension("png");
     let image_data: Vec<u8> = std::fs::read(image_path).context("Could not read thumbnail image")?;
@@ -159,7 +162,7 @@ fn dostuff(target: SongTarget, cache_registry: Arc<Mutex<CacheRegistry>>) -> any
         .context("Could not write id3 data")?;
 
     // This copy is probably needed if you don't want a NamedTempFile (which would be less stable)
-    let mut target_file = File::create_new(target_path).context("Could not open target file")?;
+    let mut target_file = File::create(target_path).context("Could not open target file")?;
     tempfile.rewind().context("Could not rewind tempfile cursor")?;
     _ = std::io::copy(&mut tempfile, &mut target_file).context("Could not copy tempfile to target file")?;
 
